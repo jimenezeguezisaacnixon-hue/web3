@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Productos</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="container py-4">
+<h1>Productos</h1>
+<p class="text-muted">Versión demo: los datos se guardan en este navegador.</p>
+<div id="error" class="alert alert-danger d-none"></div>
+<form id="form" class="row g-2 mb-4">
+  <div class="col-md-4"><label class="form-label">Código<input class="form-control" name="codigo" required></label></div>
+  <div class="col-md-4"><label class="form-label">Nombre del producto<input class="form-control" name="nombreproducto" required></label></div>
+  <div class="col-md-4"><label class="form-label">Precio<input class="form-control" name="precio" type="number" step="0.01" min="0" required></label></div>
+  <div class="col-md-4"><label class="form-label">Categoría<input class="form-control" name="categoria" required></label></div>
+  <div class="col-md-4"><label class="form-label">Fecha de elaboración<input class="form-control" name="fechaelaborac" type="date" required></label></div>
+  <div class="col-md-4"><label class="form-label">Cantidad x unidad<input class="form-control" name="cantidadxunidad" type="number" min="0" required></label></div>
+  <div class="col-12"><button class="btn btn-success">Guardar</button>
+  <button type="button" id="cancelar" class="btn btn-secondary">Cancelar</button></div>
+</form>
+<div class="table-responsive"><table class="table table-striped align-middle">
+  <thead><tr><th>Código</th><th>Nombre</th><th>Precio</th><th>Categoría</th><th>Fecha</th><th>Cantidad</th><th>Acciones</th></tr></thead>
+  <tbody id="tabla"></tbody>
+</table></div>
+<script>
+// MODELO
+const Modelo = {
+  datos: (() => { try { return JSON.parse(localStorage.getItem('productos-app')) || []; } catch { return []; } })(),
+  persistir() { localStorage.setItem('productos-app', JSON.stringify(this.datos)); },
+  guardar(p, original) {
+    if (this.datos.some(x => x.codigo === p.codigo && x.codigo !== original)) throw new Error('Ya existe un producto con ese código');
+    const i = this.datos.findIndex(x => x.codigo === original);
+    if (i < 0) this.datos.push(p); else this.datos[i] = p;
+    this.persistir();
+  },
+  eliminar(c) { this.datos = this.datos.filter(x => x.codigo !== c); this.persistir(); }
+};
+// VISTA
+const Vista = {
+  form: document.getElementById('form'),
+  tabla: document.getElementById('tabla'),
+  error(m) { const e = document.getElementById('error'); e.textContent = m; e.classList.toggle('d-none', !m); },
+  pintar(lista) {
+    this.tabla.replaceChildren(...lista.map(p => {
+      const tr = document.createElement('tr');
+      for (const k of ['codigo','nombreproducto','precio','categoria','fechaelaborac','cantidadxunidad']) tr.insertCell().textContent = p[k];
+      const td = tr.insertCell();
+      for (const [a, t, c] of [['editar','Editar','warning'],['eliminar','Eliminar','danger']]) {
+        const b = document.createElement('button');
+        b.className = `btn btn-sm m-1 btn-${c}`; b.textContent = t; b.dataset.accion = a; b.dataset.codigo = p.codigo;
+        td.append(b);
+      }
+      return tr;
+    }));
+  }
+};
+// CONTROLADOR
+let editando = null;
+function limpiar() { editando = null; Vista.form.reset(); Vista.form.codigo.readOnly = false; Vista.error(''); }
+Vista.form.addEventListener('submit', e => {
+  e.preventDefault();
+  try { Modelo.guardar(Object.fromEntries(new FormData(Vista.form)), editando); limpiar(); Vista.pintar(Modelo.datos); }
+  catch (err) { Vista.error(err.message); }
+});
+document.getElementById('cancelar').onclick = limpiar;
+Vista.tabla.addEventListener('click', e => {
+  const { accion, codigo } = e.target.dataset;
+  if (accion === 'editar') {
+    limpiar(); editando = codigo;
+    const p = Modelo.datos.find(x => x.codigo === codigo);
+    for (const k in p) Vista.form[k].value = p[k];
+    Vista.form.codigo.readOnly = true;
+  }
+  if (accion === 'eliminar' && confirm('¿Eliminar este producto?')) { Modelo.eliminar(codigo); limpiar(); Vista.pintar(Modelo.datos); }
+});
+Vista.pintar(Modelo.datos);
+</script>
+</body>
+</html>
